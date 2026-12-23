@@ -1,0 +1,26 @@
+# .github/workflows/backtest-ext-keltner.yml (ریپو سیگنال)
+name: "بک‌تست · Ext Keltner"
+run-name: "Ext Keltner | days=${{ inputs.days || '1000' }}"
+on:
+  workflow_dispatch:
+    inputs:
+      days: { description: "days (max 1100)", default: "1000", type: string }
+      variants: { description: "all | base,mix,trail | all,-tp3h", default: "all", type: string }
+      symbols: { description: "all | BTC,ETH", default: "all", type: string }
+      now_ms: { description: "empty", default: "", type: string }
+  issues:
+    types: [opened]
+jobs:
+  go:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'issues' && github.actor == github.repository_owner &&
+           github.event.issue.title == '[RUN BACKTEST ext_keltner]') }}
+    uses: ./.github/workflows/_backtest-core.yml
+    with:
+      engine: ext_keltner
+      default_days: "1000"
+      days: ${{ inputs.days }}
+      variants: ${{ inputs.variants }}
+      symbols: ${{ inputs.symbols }}
+      now_ms: ${{ inputs.now_ms }}
