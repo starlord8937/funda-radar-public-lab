@@ -1,0 +1,106 @@
+# .github/workflows/_backtest-core.yml (ریپو سیگنال)
+name: "_ هسته مشترک بک‌تست (مستقیم اجرا نکن)"
+on:
+  workflow_call:
+    inputs:
+      engine: { type: string, required: true }
+      default_days: { type: string, default: "365" }
+      days: { type: string, default: "" }
+      now_ms: { type: string, default: "" }
+      variants: { type: string, default: "" }
+      symbols: { type: string, default: "" }
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      now: ${{ steps.p.outputs.now }}
+      days: ${{ steps.p.outputs.days }}
+      variants: ${{ steps.p.outputs.variants }}
+      symbols: ${{ steps.p.outputs.symbols }}
+    steps:
+      - id: p
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DEF_DAYS: ${{ inputs.default_days }}
+          IN_DAYS: ${{ inputs.days }}
+          IN_NOW: ${{ inputs.now_ms }}
+          IN_VARIANTS: ${{ inputs.variants }}
+          IN_SYMBOLS: ${{ inputs.symbols }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const v = { days: process.env.IN_DAYS, now_ms: process.env.IN_NOW, variants: process.env.IN_VARIANTS, symbols: process.env.IN_SYMBOLS };
+          if (process.env.EVENT_NAME === "issues") {
+            const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            for (const line of String((ev.issue && ev.issue.body) || "").split(/\r?\n/)) {
+              const m = line.trim().match(/^(days|now_ms|variants|symbols)\s*=\s*(.*?)\s*$/);
+              if (m) v[m[1]] = m[2];
+            }
+          }
+          const daysText = v.days || process.env.DEF_DAYS;
+          if (!/^\d+$/.test(daysText)) throw new Error("days باید عدد صحیح باشد");
+          const days = Number(daysText);
+          if (days < 1 || days > 1100) throw new Error("days باید بین 1 و 1100 باشد");
+          if (v.now_ms && !/^\d{13}$/.test(v.now_ms)) throw new Error("now_ms باید خالی یا سیزده‌رقمی باشد");
+          const variants = (v.variants || "all").replace(/\s+/g, "");
+          if (!/^[A-Za-z0-9_,\-]+$/.test(variants)) throw new Error("variants نامعتبر است");
+          let syms = ["BTC", "ETH", "BNB", "XRP", "SOL", "TRX", "DOGE", "ADA", "GRAM", "ZEC"];
+          const s = (v.symbols || "all").replace(/\s+/g, "").toUpperCase();
+          if (s !== "ALL") {
+            syms = s.split(",").filter(Boolean);
+            if (!syms.length || !syms.every((x) => /^[A-Z0-9]{2,10}$/.test(x))) throw new Error("symbols نامعتبر است");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `days=${days}\nnow=${v.now_ms || Date.now()}\nvariants=${variants}\nsymbols=${JSON.stringify(syms)}\n`);
+          NODE
+
+  run:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: ${{ fromJSON(needs.setup.outputs.symbols) }}
+    env:
+      BT_VARIANTS: ${{ needs.setup.outputs.variants }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - if: inputs.engine == 'liquidity_sweep'
+        run: node scripts/test-liquidity-sweep.mjs
+      - if: inputs.engine == 'liquidity_sweep_reversal'
+        run: node scripts/test-liquidity-sweep-reversal.mjs
+      - run: npm install --no-save esbuild better-sqlite3
+      - run: npx esbuild scripts/lab-run.mjs --bundle --platform=node --format=cjs --external:better-sqlite3 --outfile=lab-run.cjs --log-level=warning
+      - run: node lab-run.cjs run ${{ inputs.engine }} ${{ matrix.symbol }} ${{ needs.setup.outputs.days }} ${{ needs.setup.outputs.now }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.symbol }}
+          path: out/${{ matrix.symbol }}.json
+
+  merge:
+    needs: run
+    if: ${{ success() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: out
+      - run: npm install --no-save esbuild better-sqlite3
+      - run: npx esbuild scripts/lab-run.mjs --bundle --platform=node --format=cjs --external:better-sqlite3 --outfile=lab-run.cjs --log-level=warning
+      - run: node lab-run.cjs merge ${{ inputs.engine }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ inputs.engine }}
+          path: out/report.txt
