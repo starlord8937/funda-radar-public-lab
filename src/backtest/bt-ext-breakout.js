@@ -1,7 +1,7 @@
 // src/backtest/bt-ext-breakout.js (ریپو سیگنال)
 // بک‌تست ext_keltner / ext_boll / ext_longch با همه واریانت‌های خروج؛ هر ارز در یک مرحله
 import { ASSETS } from "../config.js";
-import { fetchRange } from "./bt-data.js";
+import { fetchRange, srcUsedByTf } from "./bt-data.js";
 import { parseEnabled } from "./variants.js";
 import { BREAKOUT_VARIANTS, prepare, isEntry, simulate } from "../engines/ext-breakout.js";
 
@@ -53,7 +53,7 @@ function make(id, prefix) {
       stmts.push(env.DB.prepare(`UPDATE ${TP} SET done = 1, note = ? WHERE symbol = ?`)
         .bind(`bars=${bars.length} from=${new Date(bars[0].t).toISOString().slice(0, 10)}`, row.symbol));
       await env.DB.batch(stmts);
-      return { symbol: row.symbol, steps: bars.length, done: true, ms: Date.now() - t0 };
+      return { symbol: row.symbol, steps: bars.length, done: true, ms: Date.now() - t0, sources_by_tf: srcUsedByTf() };
     } catch (err) {
       return { symbol: row.symbol, error: err.message };
     }
