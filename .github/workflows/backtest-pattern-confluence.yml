@@ -1,0 +1,24 @@
+# .github/workflows/backtest-pattern-confluence.yml (ریپو funda-radar-public-lab)
+name: "بک‌تست · Pattern Confluence"
+run-name: "Pattern Confluence | days=${{ inputs.days || '1000' }}"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backtest-pattern-confluence.yml"
+  workflow_dispatch:
+    inputs:
+      days: { description: "days (max 1100)", default: "1000", type: string }
+      variants: { description: "all | P17,P18,P26 | all,-P26", default: "all", type: string }
+      symbols: { description: "all | BTC,ETH", default: "all", type: string }
+      now_ms: { description: "empty", default: "", type: string }
+jobs:
+  go:
+    uses: ./.github/workflows/_backtest-core.yml
+    with:
+      engine: pattern_confluence
+      default_days: "1000"
+      days: ${{ inputs.days }}
+      variants: ${{ inputs.variants }}
+      symbols: ${{ inputs.symbols }}
+      now_ms: ${{ inputs.now_ms }}

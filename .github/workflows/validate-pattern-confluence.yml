@@ -1,0 +1,19 @@
+# .github/workflows/validate-pattern-confluence.yml (ریپو funda-radar-public-lab)
+name: "Validate Pattern Confluence"
+on:
+  push:
+    branches: [pattern-confluence-lab]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save esbuild
+      - run: npx esbuild scripts/lab-run.mjs --bundle --platform=node --format=cjs --external:better-sqlite3 --outfile=lab-run.cjs --log-level=warning
+      - run: node --check lab-run.cjs
+      - run: npx esbuild scripts/test-pattern-confluence.mjs --bundle --platform=node --format=cjs --outfile=pattern-smoke.cjs --log-level=warning
+      - run: node pattern-smoke.cjs
