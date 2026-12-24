@@ -12,6 +12,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-save esbuild better-sqlite3
+      - run: npm install --no-save esbuild
       - run: npx esbuild scripts/lab-run.mjs --bundle --platform=node --format=cjs --external:better-sqlite3 --outfile=lab-run.cjs --log-level=warning
       - run: node --check lab-run.cjs
