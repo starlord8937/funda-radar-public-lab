@@ -341,6 +341,13 @@ const BT = createBacktest({
   simulate: simulatePattern
 });
 
+const P2_HISTORICAL_REFERENCE = [
+  "P2 historical baseline (reference only; NOT executable and NOT rerun)",
+  "Source: run_id=51413638109 | commit=e07f848 | period=365d | assets=10 | simulation=5m Shadow Tracker",
+  "closed=33 | win_rate=72.7% | average_net_R=+0.34R | total_net_R=+11.17R | PF=2.83",
+  "training_net_R=+2.59R | validation_net_R=+8.58R"
+].join("\\n");
+
 export const PATTERN_CONFLUENCE_BT = {
   days: 1000,
   variants: ALL_VARIANTS,
@@ -348,5 +355,5 @@ export const PATTERN_CONFLUENCE_BT = {
   title: BT.title,
   start: BT.start,
   chunk: BT.chunk,
-  sections: async (env) => [[BT.title, await BT.report(env)]]
+  sections: async (env) => [[BT.title, (await BT.report(env)) + "\\n\\n===== HISTORICAL REFERENCE =====\\n" + P2_HISTORICAL_REFERENCE]]
 };
