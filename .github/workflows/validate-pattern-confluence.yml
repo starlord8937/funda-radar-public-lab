@@ -15,3 +15,5 @@ jobs:
       - run: npm install --no-save esbuild
       - run: npx esbuild scripts/lab-run.mjs --bundle --platform=node --format=cjs --external:better-sqlite3 --outfile=lab-run.cjs --log-level=warning
       - run: node --check lab-run.cjs
+      - run: npx esbuild scripts/test-pattern-confluence.mjs --bundle --platform=node --format=cjs --outfile=pattern-smoke.cjs --log-level=warning
+      - run: node pattern-smoke.cjs
