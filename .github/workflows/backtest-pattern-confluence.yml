@@ -2,6 +2,10 @@
 name: "بک‌تست · Pattern Confluence"
 run-name: "Pattern Confluence | days=${{ inputs.days || '1000' }}"
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backtest-pattern-confluence.yml"
   workflow_dispatch:
     inputs:
       days: { description: "days (max 1100)", default: "1000", type: string }
