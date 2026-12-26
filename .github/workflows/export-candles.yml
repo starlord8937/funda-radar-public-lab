@@ -1,0 +1,31 @@
+# .github/workflows/export-candles.yml (ریپو funda-radar-public-lab)
+name: "Export Candles"
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 1 * * *"
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx --yes esbuild@0.24.0 scripts/export-candles.mjs --bundle --platform=node --format=esm --outfile=export.mjs
+      - run: node export.mjs
+      - name: Push data branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q
+          git checkout -q -b data
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add .
+          git commit -qm data
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
